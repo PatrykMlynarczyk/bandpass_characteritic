@@ -18,7 +18,7 @@ params = {
 
 
 for frequency in sweep_range:
-    generate(port_number = 10, signal_frequency = i) 
-    samples, real_fs = acquire(port_number=1, **params, path/str(frequency))
+    generate(port_number = 10, signal_frequency = frequency) 
+    samples, real_fs = acquire(port_number=1, params=params, path = path/(str(frequency)+"Hz"))
     
 

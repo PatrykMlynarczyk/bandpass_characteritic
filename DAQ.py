@@ -12,8 +12,7 @@ def generate(port_number, signal_frequency):
     ser.flush()
     ser.close()
 
-def acquire(port_number, sampling_frequency, number_of_samples, trigger_mode, 
-            trigger_channel=0, trigger_level=1.65, channels_mask=1, trigger_edge=1, path=None):
+def acquire(port_number, params, path=None):
     
     """
     Packs the acquisition parameters into a binary structure, sends it to the Pico
@@ -53,7 +52,13 @@ def acquire(port_number, sampling_frequency, number_of_samples, trigger_mode,
     V_SUPPLY = 3.3
     CONVERTER_RESOLUTION = (2**12 - 1)
     
-
+    sampling_frequency = params["sampling_frequency"]
+    number_of_samples = params["number_of_samples"]
+    trigger_mode = params["trigger_mode"]
+    trigger_channel = params["trigger_channel"]
+    trigger_level = params["trigger_level"]
+    channels_mask = params["channels_mask"]
+    trigger_edge = params["trigger_edge"]
     
     
     channel_counter = channels_mask.bit_count()
@@ -111,20 +116,14 @@ def acquire(port_number, sampling_frequency, number_of_samples, trigger_mode,
 
     
     if path is not None:
-        file_path = Path(path)
-        folder = file_path.parent
+        folder = Path(path)
         folder.mkdir(parents=True, exist_ok=True)
-        np.save(file_path, data)
+    
+        np.save(folder / "samples.npy", data)
     
         params_to_save = {
-            "sampling_frequency": sampling_frequency,
+            **params,
             "real_sampling_frequency": real_sampling_frequency,
-            "number_of_samples": number_of_samples,
-            "trigger_mode": trigger_mode,
-            "trigger_channel": trigger_channel,
-            "trigger_level": trigger_level,
-            "channels_mask": channels_mask,
-            "trigger_edge": trigger_edge,
         }
     
         with open(folder / "params.json", "w", encoding="utf-8") as f:
