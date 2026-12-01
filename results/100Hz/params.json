@@ -1,10 +1,10 @@
 {
-    "sampling_frequency": 50000,
+    "sampling_frequency": 25000,
     "number_of_samples": 100000,
     "trigger_mode": 0,
     "trigger_channel": 0,
     "trigger_level": 0,
-    "channels_mask": 4,
+    "channels_mask": 3,
     "trigger_edge": 1,
-    "real_sampling_frequency": 50000.0
+    "real_sampling_frequency": 25000.0
 }
