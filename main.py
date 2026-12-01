@@ -1,17 +1,10 @@
-from api import acquire
-import json
+from DAQ import acquire, generate
 import numpy as np
-import serial
-import time
-
-recieverPort = 'COM1'
-generatorPort = 'COM10'
-
-rec = serial.Serial(recieverPort, 115200, timeout=15)
-gen = serial.Serial(generatorPort, 115200, timeout=5)
-time.sleep(2)
+from pathlib import Path
 
 sweep_range = [1, 10, 100, 1000]
+
+path= Path(rf"C:\Users\student\Desktop\characteryzer\results")
 
 params = {
     "sampling_frequency": 50_000,
@@ -23,22 +16,9 @@ params = {
     "trigger_edge": 1
 }
 
-with open("params.json", "w", encoding="utf-8") as jf:
-    json.dump(params, jf, indent=4)
 
-for i in sweep_range:
-    print(i)
-    gen.write(f"{i}\n".encode('utf-8'))
-    gen.flush()
-    time.sleep(1)
-    rec.reset_input_buffer()
+for frequency in sweep_range:
+    generate(port_number = 10, signal_frequency = i) 
+    samples, real_fs = acquire(port_number=1, **params, path/str(frequency))
+    
 
-    samples, real_fs = acquire(port=rec, **params)
-    if i == sweep_range[0]:
-        with open("params.json", "w", encoding="utf-8") as jf:
-            json.dump({**params, "real_sampling_frequency": real_fs}, jf, indent=4)
-    print("done")
-    np.save(f"results_{i}Hz.npy", samples)
-
-rec.close()
-gen.close()

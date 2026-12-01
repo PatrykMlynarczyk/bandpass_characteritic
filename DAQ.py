@@ -2,11 +2,18 @@ import serial
 import time
 import numpy as np
 import struct
+import json
+from pathlib import Path
 
+def generate(port_number, signal_frequency):
+    ser = serial.Serial(f"COM{port_number}", 115200, timeout=5, write_timeout=2)
+    freq = np.float32(signal_frequency).tobytes()
+    ser.write(freq)
+    ser.flush()
+    ser.close()
 
-
-
-def acquire(port, sampling_frequency, number_of_samples, trigger_mode, trigger_channel=0, trigger_level=1.65, channels_mask=1, trigger_edge=1):
+def acquire(port_number, sampling_frequency, number_of_samples, trigger_mode, 
+            trigger_channel=0, trigger_level=1.65, channels_mask=1, trigger_edge=1, path=None):
     
     """
     Packs the acquisition parameters into a binary structure, sends it to the Pico
@@ -46,6 +53,8 @@ def acquire(port, sampling_frequency, number_of_samples, trigger_mode, trigger_c
     V_SUPPLY = 3.3
     CONVERTER_RESOLUTION = (2**12 - 1)
     
+
+    
     
     channel_counter = channels_mask.bit_count()
     max_frequency = 500_000 / channel_counter if channel_counter != 3 else 150_000
@@ -81,21 +90,16 @@ def acquire(port, sampling_frequency, number_of_samples, trigger_mode, trigger_c
     
     payload = struct.pack("<IIBBBHB", clock_divider, number_of_samples, effective_mask, trigger_mode, trigger_channel, trig_raw, trigger_edge)
     
-    port.write(payload)
+    ser = serial.Serial(f"COM{port_number}", 115200, timeout=15)
+    ser.write(payload)
 
     #Recieve
-    line = port.readline()
-
-    # t_elapsed ~ 4.5s
-    # Akwizycja = 100000S / 500000S/s = 0.2s
-    # Czas transmisji = 4.5 - 0.2 = 4.3s
-    # Przepustowosc = 100k * 3 znaki ascii, ASCII = 3 bajty, 100000 * 24 bity = 2.4 Mbit,
-    # 2.4Mbit / 4.3s = 0.55Mbit
-
+    line = ser.readline()
     line = line.decode("ascii").strip()
     num_channels = bin(effective_mask).count('1')
     
     if not line:
+        ser.close()
         return np.empty((0, num_channels), dtype=np.float64), real_sampling_frequency
 
     raw_samples = np.array([int(line[i:i+3], 16) for i in range(0, len(line), 3)], dtype=np.uint16)
@@ -103,5 +107,27 @@ def acquire(port, sampling_frequency, number_of_samples, trigger_mode, trigger_c
 
     samples_per_row = len(voltages) // num_channels
     data = voltages[:samples_per_row * num_channels].reshape(-1, num_channels)
+    ser.close()
+
+    
+    if path is not None:
+        file_path = Path(path)
+        folder = file_path.parent
+        folder.mkdir(parents=True, exist_ok=True)
+        np.save(file_path, data)
+    
+        params_to_save = {
+            "sampling_frequency": sampling_frequency,
+            "real_sampling_frequency": real_sampling_frequency,
+            "number_of_samples": number_of_samples,
+            "trigger_mode": trigger_mode,
+            "trigger_channel": trigger_channel,
+            "trigger_level": trigger_level,
+            "channels_mask": channels_mask,
+            "trigger_edge": trigger_edge,
+        }
+    
+        with open(folder / "params.json", "w", encoding="utf-8") as f:
+            json.dump(params_to_save, f, indent=4)
     
     return data, real_sampling_frequency
